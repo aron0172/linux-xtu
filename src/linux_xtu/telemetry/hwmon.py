@@ -96,8 +96,11 @@ def read_fans(root: Path = DEFAULT_HWMON_ROOT) -> list[dict]:
             label = _read(dev / f"{channel}_label") or channel
             pwm = dev / channel.replace("fan", "pwm", 1)
             enable = dev / f"{pwm.name}_enable"
-            control = {"available": enable.is_file(), "mode": "manual/auto" if enable.is_file() else None,
-                       "reason": None if enable.is_file() else f"{enable.name} is not exposed by the kernel driver"}
+            watchdog = dev / "fan_control_watchdog"
+            available = pwm.is_file() and enable.is_file() and watchdog.is_file()
+            missing = [p.name for p in (pwm, enable, watchdog) if not p.is_file()]
+            control = {"available": available, "mode": "temporary full speed with automatic restore" if available else None,
+                       "reason": None if available else "kernel driver lacks " + " and ".join(missing)}
             out.append({"label": label, "chip": chip, "device": dev.name, "channel": channel,
                         "rpm": _milli(inp, "RPM", 1.0, f"hwmon {dev.name}/{inp.name}").to_json(), "control": control})
     return out

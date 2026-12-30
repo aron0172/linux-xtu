@@ -46,6 +46,10 @@ Volatility is an assumption until measured: the first write of any kind is treat
 - Dry-run/simulator backend for tests, so workers can test control logic without hardware.
 - Nothing in the app is allowed to loop-retry a failing write.
 
+## Bounded hwmon fan control
+
+`fan.control` is the first non-CPU hardware write path. It only targets one `nct6686` device through the standard hwmon files, and only when that driver exposes `pwmN`, `pwmN_enable`, and `fan_control_watchdog`. The UI requires an in-place confirmation for a single full-speed (`255`) request; the helper sets the driver's watchdog to 60 seconds before switching that channel to manual mode and verifies mode/PWM readback. The driver owns restoration of its saved automatic state on timeout. A separate `auto` request writes mode `2` and disarms the watchdog only when no other channel is manual. No fan curves, arbitrary duty values, raw I/O ports, or controller registers are written. Tests use temporary fake hwmon files. The current host's in-kernel driver exposes no `pwmN_enable` or watchdog, so the app remains unable to issue a fan write until a capable driver is installed and the exact board path is validated.
+
 ## Linux specifics (verify on the actual install before relying)
 - Fedora 44: `CONFIG_X86_MSR=y` (built in): enable writes with `msr.allow_writes=on` (cmdline or `/sys/module/msr/parameters/allow_writes`).
   With **Secure Boot on, kernel lockdown blocks MSR writes** (reads still work) — check `cat /sys/kernel/security/lockdown` first.

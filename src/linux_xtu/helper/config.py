@@ -65,5 +65,6 @@ class HelperConfig:
     sleep: Callable[[float], object] = time.sleep  # the mailbox transport's poll sleep on hardware (never the cancel-aware one)
     heartbeat_s: float = HEARTBEAT_S
     operator: str = "helper"  # recorded in the audit log; "gui:uid<N>" of the connected socket peer per connection (D-043)
+    hwmon_root: Path = Path("/sys/class/hwmon")  # injectable for hwmon telemetry/control tests; writes still require a real non-simulator helper
     extra_ops: Mapping[str, Any] = field(default_factory=dict)  # tests: stub ops (OpSpec) registered next to the built-in ones
     log: Callable[[str], None] = lambda text: None  # stderr in production

@@ -22,7 +22,7 @@ EXPECTED = {
     "curves.list": False, "curves.get": False, "mem.read": False, "stress.list": False, "stress.stop": False,
     "power.read": False, "power.plan": False, "runtime.read": False, "runtime.plan": False,
     # mutating
-    "tune.apply": True, "power.apply": True, "runtime.apply": True, "vf.measure": True, "stress.start": True,
+    "tune.apply": True, "power.apply": True, "runtime.apply": True, "vf.measure": True, "stress.start": True, "fan.control": True,
     "profiles.save": True, "profiles.accept": True, "profiles.fingerprint": True, "curves.update": True, "curves.delete": True,
 }
 

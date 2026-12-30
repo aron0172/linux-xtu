@@ -16,7 +16,7 @@ import { createUnitTable, unitsFromTopology } from "../components/unit-table.js"
 import { createPlot, niceTicks } from "../components/plot.js";
 import { createSegmented } from "../components/segmented.js";
 import { panel, kv, emptyState, progressRule } from "../components/panel.js";
-import { button, setButton } from "../components/buttons.js";
+import { button, setButton, confirmInPlace } from "../components/buttons.js";
 import { annunciator, setAnn } from "../components/ann.js";
 import { LIMIT_ANNS, limitAnnModel, eventModel, visibleEvents, createLimits, EVENTS_POLL_MS, EVENTS_N } from "../components/throttle.js";
 import { setText } from "../components/help.js";
@@ -518,27 +518,60 @@ export function dashboardView() {
       const fanTable = h("table", { class: "lx-tbl lx-tbl--fill lx-tbl--compact", id: "ov-fans", "aria-label": "Fan speeds" }, fanBody);
       const fanNote = h("div", { class: "lx-tfoot-note", id: "ov-fans-note" });
       const fanP = panel({ title: "Fans", meta: "waiting for telemetry", id: "ov-fans-panel", body: [fanTable, fanNote] });
+      const fanRows = new Map();
+      const runFanAction = async (channel, mode, note) => {
+        note.textContent = mode === "full" ? "Requesting full speed for 60 seconds…" : "Returning the fan to automatic control…";
+        try {
+          const res = await bridge.call("fan.control", { channel, mode });
+          note.textContent = res && res.ok ? (mode === "full" ? "Full speed requested; automatic control returns after 60 seconds." : "Automatic fan control restored.")
+            : `Fan control failed: ${(res && res.error && res.error.message) || "no response"}`;
+        } catch (e) {
+          note.textContent = `Fan control failed: ${(e && e.message) || String(e)}`;
+        }
+      };
       const drawFans = () => {
         const fans = store.get().telemetry.values && store.get().telemetry.values.fans;
-        clear(fanBody);
-        fanNote.textContent = "Channel numbers come from Linux hwmon; physical headers are not identified.";
         if (!Array.isArray(fans) || !fans.length) {
           fanP.setMeta("no fan channels reported");
           fanTable.hidden = true;
+          fanNote.textContent = "";
           return;
         }
         fanTable.hidden = false;
         const writable = fans.some((f) => f && f.control && f.control.available);
-        fanP.setMeta(`${fans.length} channel${fans.length === 1 ? "" : "s"} · ${writable ? "control interface detected" : "control unavailable"}`);
+        fanP.setMeta(`${fans.length} channel${fans.length === 1 ? "" : "s"} · ${writable ? "temporary control available" : "control unavailable"}`);
         for (const f of fans) {
           const r = f && f.rpm;
           const label = f && f.label ? `${f.chip || "hwmon"} · ${f.label}` : "hwmon fan";
           const rpm = r && r.status !== "unavailable" && isNum(r.value) ? `${fmtNum(r.value, 0)} RPM` : NA;
-          const value = f && f.control && f.control.available ? rpm : `${rpm} · control unavailable`;
-          fanBody.append(h("tr", {}, h("td", { class: "lx-k", text: label }), h("td", { class: "lx-n", text: value })));
+          const ch = f && typeof f.channel === "string" && /^fan[1-8]$/.test(f.channel) ? Number(f.channel.slice(3)) : null;
+          if (ch === null) continue;
+          let row = fanRows.get(ch);
+          if (!row) {
+            const labelCell = h("td", { class: "lx-k" });
+            const valueCell = h("td", { class: "lx-n" });
+            const result = h("span", { class: "lx-dim", "aria-live": "polite" });
+            const full = button({ level: 1, label: "Full speed · 60 sec", attrs: { "data-fan-action": "full", "data-channel": String(ch) }, onClick: () => confirmInPlace(full, {
+              text: "Run this fan at full speed for 60 seconds? The driver watchdog returns it to its saved automatic setting.",
+              confirmLabel: "Run full speed", keepLabel: "Keep automatic", label: "Confirm temporary fan test",
+              onConfirm: () => runFanAction(ch, "full", result),
+            }) });
+            const auto = button({ level: 0, label: "Return to automatic", attrs: { "data-fan-action": "auto", "data-channel": String(ch) }, onClick: () => runFanAction(ch, "auto", result) });
+            const actions = h("td", { class: "lx-fan-actions" }, full, auto, result);
+            row = { tr: h("tr", { "data-fan-channel": String(ch) }, labelCell, valueCell, actions), labelCell, valueCell, full, auto };
+            fanRows.set(ch, row);
+            fanBody.append(row.tr);
+          }
+          row.labelCell.textContent = label;
+          row.valueCell.textContent = `${rpm}${f && f.control && f.control.available ? "" : " · control unavailable"}`;
+          const ready = !!(f && f.control && f.control.available);
+          row.full.hidden = !ready;
+          row.auto.hidden = !ready;
+          row.full.disabled = !ready;
+          row.auto.disabled = !ready;
         }
         const reasons = [...new Set(fans.map((f) => f && f.control && f.control.reason).filter(Boolean))];
-        fanNote.textContent = `Channel numbers come from Linux hwmon; physical headers are not identified.${reasons.length ? ` Fan control unavailable: ${reasons.join("; ")}.` : ""}`;
+        fanNote.textContent = `Channel numbers come from Linux hwmon; physical headers are not identified.${reasons.length ? ` Fan control unavailable: ${reasons.join("; ")}.` : " Temporary control uses a 60-second full-speed test and the driver's restore watchdog."}`;
       };
       let evSig = null; // G-248 (G-247 follow-up): the table is rebuilt only when what it shows changed
       const drawEvents = () => {

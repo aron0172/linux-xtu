@@ -68,6 +68,9 @@ class Hwmon(unittest.TestCase):
         self.assertFalse(fans[0]["control"]["available"])
         self.assertIn("pwm1_enable", fans[0]["control"]["reason"])
         w(self.root / "hwmon6/pwm1_enable", "2\n")
+        w(self.root / "hwmon6/pwm1", "255\n")
+        self.assertFalse(read_fans(self.root)[0]["control"]["available"], "manual control requires driver watchdog support")
+        w(self.root / "hwmon6/fan_control_watchdog", "0\n")
         self.assertTrue(read_fans(self.root)[0]["control"]["available"])
         self.assertEqual(read_fans(self.root / "missing"), [])
 

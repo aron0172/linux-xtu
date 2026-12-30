@@ -91,6 +91,7 @@ PROTOCOL = 1
 #: A read-only mode or a policy keys on ``OpSpec.mutates``; tests/helper/test_op_classes.py classifies every built-in op.
 MUTATING_OPS = frozenset({
     "tune.apply", "power.apply", "runtime.apply", "vf.measure", "stress.start",
+    "fan.control",
     "profiles.save", "profiles.accept", "profiles.fingerprint", "curves.update", "curves.delete",
 })
 #: R-B3 (assessment 05 B-07): the ops that hold the machine-wide apply lock (``linux_xtu.guard.applylock``) for their whole run (taken by the dispatcher): the
@@ -929,6 +930,9 @@ def builtin_ops() -> dict[str, OpSpec]:
         OpSpec("cancel", op_cancel, _validate_cancel),
         *measure_ops(),
     ]
+    from .ops_fan import fan_ops
+
+    specs.extend(fan_ops())
     from .ops_tune import tune_ops  # G-112: vf.dump (now remembering the words in force), tune.*, profiles.*; imported here because the tune modules import this module
 
     specs.extend(tune_ops())

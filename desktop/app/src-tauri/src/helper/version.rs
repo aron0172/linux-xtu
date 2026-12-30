@@ -236,7 +236,7 @@ mod tests {
         assert_eq!(ops_hash(&["b", "a"]), ops_hash(&["a", "b"]));
         // the helper's builtin op set at the time of writing (src/linux_xtu/helper/ops.py builtin_ops; tests/helper/test_version.py): the
         // simulator test helper_sim.rs compares with the live helper, this pins the computation
-        assert_eq!(built_ops_hash(), "e09a47177e019c38639a922ec19b9fe4d0ec93d71be6bb57e243d2a18469350e");
+        assert_eq!(built_ops_hash(), "63961f89205cfa4a163030707c1dabf83bf746432f4564ee1996bd27844364ec");
     }
 
     fn pre(helper: Value, client: Value) -> Value {

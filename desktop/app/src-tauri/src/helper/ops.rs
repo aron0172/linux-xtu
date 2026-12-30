@@ -43,7 +43,7 @@ const PROTOCOL_MAX: u64 = 1_000_000;
 
 /// Every allowed op name, in the order of `server.py` `OPS`.
 pub const ALLOWED_OPS: &[&str] = &[
-    "preflight", "audit.tail", "telemetry.start", "telemetry.stop", "cancel", "vf.dump", "tune.read", "tune.plan", "tune.apply",
+    "preflight", "audit.tail", "telemetry.start", "telemetry.stop", "cancel", "vf.dump", "tune.read", "tune.plan", "tune.apply", "fan.control",
     "profiles.list", "profiles.save", "profiles.accept", "profiles.diff", "profiles.fingerprint", "profiles.get", "tune.last", "vf.measure", "curves.list",
     "curves.get", "curves.update", "curves.delete", "mem.read", "stress.start", "stress.stop", "stress.list", "power.read", "power.plan",
     "power.apply", "runtime.read", "runtime.plan", "runtime.apply", "throttle.tail",
@@ -59,7 +59,7 @@ pub const MAX_CONFIRM_PLANS: usize = 4;
 /// The helper's `MUTATING_OPS` (src/linux_xtu/helper/ops.py): what a connection whose protocol differs may not send (the helper refuses them too,
 /// `VERSION_MISMATCH`). `HelperState` refuses these and `app.confirm` locally on a mismatch (helper::version).
 pub const MUTATING_OPS: &[&str] = &[
-    "tune.apply", "power.apply", "runtime.apply", "vf.measure", "stress.start", "profiles.save", "profiles.accept", "profiles.fingerprint", "curves.update",
+    "tune.apply", "power.apply", "runtime.apply", "vf.measure", "stress.start", "fan.control", "profiles.save", "profiles.accept", "profiles.fingerprint", "curves.update",
     "curves.delete",
 ];
 
@@ -641,7 +641,7 @@ mod tests {
             assert!(e.as_ref().err().map_or(true, |r| r.code == "BAD_REQUEST"), "{op}: {e:?}");
         }
         assert_eq!(check("rm -rf", &json!({})).unwrap_err().code, "UNKNOWN_OP");
-        assert_eq!(ALLOWED_OPS.len(), 32);
+        assert_eq!(ALLOWED_OPS.len(), 33);
     }
 
     fn ok(op: &str, args: Value) -> bool {

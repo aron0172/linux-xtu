@@ -88,6 +88,30 @@ test("Overview: a limit row routes to its setting; no topology shows the teachin
   root.remove();
 });
 
+test("Overview: watchdog-backed fan test requires inline confirmation and offers automatic restore", async () => {
+  const { store, ctx, root, bridge } = await rig();
+  const calls = [];
+  bridge.call = async (op, args) => { if (op === "fan.control") calls.push([op, args]); return { ok: true, result: { mode: args.mode } }; };
+  const v = dashboardView();
+  v.mount(root, ctx);
+  applyHelperEvent(store, "telemetry", { t: 1002, values: { fans: [
+    { chip: "nct6686", label: "fan1", channel: "fan1", rpm: { value: 768, status: "ok", unit: "RPM" }, control: { available: true } },
+  ] } });
+  const full = root.querySelector('[data-fan-action="full"][data-channel="1"]');
+  const auto = root.querySelector('[data-fan-action="auto"][data-channel="1"]');
+  assert.equal(full.hidden, false);
+  full.click();
+  assert.equal(calls.length, 0, "temporary full speed waits for explicit confirmation");
+  root.querySelector('[data-confirm="yes"]').click();
+  await until(() => calls.length === 1);
+  assert.deepEqual(calls[0], ["fan.control", { channel: 1, mode: "full" }]);
+  auto.click();
+  await until(() => calls.length === 2);
+  assert.deepEqual(calls[1], ["fan.control", { channel: 1, mode: "auto" }]);
+  v.unmount();
+  root.remove();
+});
+
 test("Stress: the box is always there; edits that are not applied are said before Start; no units = Start disabled with its reason", async () => {
   const { store, ctx, root } = await rig();
   const v = stressView();
