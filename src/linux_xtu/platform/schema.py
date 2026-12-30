@@ -19,6 +19,7 @@ __all__ = [
     "Platform",
     "PlatformError",
     "Sensors",
+    "WriteValidation",
     "default_platform",
     "default_platform_path",
     "load_platform",
@@ -52,12 +53,22 @@ class Sensors:
 
 
 @dataclass(frozen=True)
+class WriteValidation:
+    """One exact hardware fingerprint with a validated privileged write path."""
+
+    cpu_model: str
+    board: str
+    bios_version: str
+
+
+@dataclass(frozen=True)
 class Platform:
     id: str
     name: str
     cpuid: CpuId
     temp_hwmon_name: str
     boards: Mapping[str, Sensors]  # DMI board_name -> sensors
+    write_validated_hardware: tuple[WriteValidation, ...]
 
     def sensors_for(self, board_name: str | None) -> Sensors:
         """The sensors of the board with this DMI ``board_name``; an unknown (or unreadable) board has temperatures but no Vcore channel."""
@@ -130,7 +141,7 @@ def _check_known(table: Mapping[str, object], where: str, allowed: set[str]) -> 
 
 def parse_platform(data: Mapping[str, object]) -> Platform:
     """Validate a decoded platform document and build the ``Platform``."""
-    _check_known(data, "", {"schema", "platform", "cpuid", "sensors", "boards"})
+    _check_known(data, "", {"schema", "platform", "cpuid", "sensors", "boards", "write_compatibility"})
     if data.get("schema") != SCHEMA_VERSION:
         raise PlatformError(f"platform file: schema must be {SCHEMA_VERSION} (got {data.get('schema')!r})")
 
@@ -167,7 +178,25 @@ def parse_platform(data: Mapping[str, object]) -> Platform:
             vcore_hwmon_label=_str(entry, "vcore_hwmon_label", where, allow_empty=True),
         )
 
-    return Platform(id=pid, name=name, cpuid=cpuid, temp_hwmon_name=temp, boards=MappingProxyType(boards))
+    compatibility = _table(data, "write_compatibility")
+    _check_known(compatibility, "write_compatibility", {"validated"})
+    raw_validated = compatibility.get("validated")
+    if not isinstance(raw_validated, list):
+        raise PlatformError("platform file: [write_compatibility] validated must be a list of exact CPU/board/BIOS tables")
+    validated: list[WriteValidation] = []
+    for i, row in enumerate(raw_validated):
+        where = f"write_compatibility.validated[{i}]"
+        if not isinstance(row, dict):
+            raise PlatformError(f"platform file: [{where}] must be a table")
+        _check_known(row, where, {"cpu_model", "board", "bios_version"})
+        validated.append(WriteValidation(
+            cpu_model=_str(row, "cpu_model", where),
+            board=_str(row, "board", where),
+            bios_version=_str(row, "bios_version", where),
+        ))
+
+    return Platform(id=pid, name=name, cpuid=cpuid, temp_hwmon_name=temp,
+                    boards=MappingProxyType(boards), write_validated_hardware=tuple(validated))
 
 
 def load_platform(path: Path | None = None) -> Platform:

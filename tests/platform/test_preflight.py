@@ -35,6 +35,7 @@ class FakeRoot(unittest.TestCase):
         self.write("sys/kernel/security/lockdown", "[none] integrity confidentiality\n")
         reference_like(self.root / "sys")  # 8 P + 16 E, favored P0 and P3 by CPPC: the live topology the checks derive (D-036)
         add_dmi(self.root / "sys", "Z890 Steel Legend WiFi", "ASRock")
+        self.write("sys/class/dmi/id/bios_version", "3.40\n")
         for c in range(24):
             self.write(f"dev/cpu/{c}/msr", "")
         self.write("sys/module/msr/parameters/allow_writes", "default\n")
@@ -85,8 +86,8 @@ class AllGoodTests(FakeRoot):
 
     def test_check_names(self):
         names = [r.name for r in self.run_pf().results]
-        self.assertEqual(names[:8], ["cpuid", "hypervisor", "lockdown", "topology", "msr_device", "msr_allow_writes", "helper_service", "python"])
-        self.assertEqual(names[8:], [f"tool:{t}" for t in OPTIONAL_TOOLS])
+        self.assertEqual(names[:9], ["cpuid", "write_compatibility", "hypervisor", "lockdown", "topology", "msr_device", "msr_allow_writes", "helper_service", "python"])
+        self.assertEqual(names[9:], [f"tool:{t}" for t in OPTIONAL_TOOLS])
 
     def test_to_dict_is_json(self):
         d = json.loads(json.dumps(self.run_pf().to_dict()))
@@ -142,6 +143,20 @@ class CpuidTests(FakeRoot):
     def test_another_sku_of_the_family_passes(self):
         self.write("proc/cpuinfo", cpuinfo(n=14, name="Intel(R) Core(TM) Ultra 5 245K"))  # the name is not part of the identity
         self.assertEqual(self.status("cpuid"), Status.PASS)
+        self.assertEqual(self.status("write_compatibility"), Status.READ_ONLY)
+
+    def test_plus_sku_on_z890_pro_rs_remains_read_only(self):
+        self.write("proc/cpuinfo", cpuinfo(name="Intel(R) Core(TM) Ultra 7 270K Plus"))
+        add_dmi(self.root / "sys", "Z890 Pro RS", "ASRock")
+        report = self.run_pf()
+        self.assertEqual(report.get("cpuid").status, Status.PASS)
+        self.assertEqual(report.get("write_compatibility").status, Status.READ_ONLY)
+        self.assertEqual(report.mode, "read-only")
+        self.assertIn("not in the exact write-validated hardware list", report.get("write_compatibility").reason)
+
+    def test_write_compatibility_requires_exact_bios(self):
+        self.write("sys/class/dmi/id/bios_version", "3.41\n")
+        self.assertEqual(self.status("write_compatibility"), Status.READ_ONLY)
 
     def test_wrong_vendor(self):
         self.write("proc/cpuinfo", cpuinfo(vendor="AuthenticAMD"))
@@ -496,7 +511,8 @@ class BootRestoreTests(FakeRoot):
         self.write("etc/systemd/system/linux-xtu-restore.timer", "[Timer]\nOnBootSec=30s\n")
 
     def state(self, armed, **extra):
-        self.write("var/lib/linux-xtu/bootrestore.json", json.dumps({"schema": 1, "armed": armed, **extra}))
+        path = self.write("var/lib/linux-xtu/bootrestore.json", json.dumps({"schema": 1, "armed": armed, **extra}))
+        path.chmod(0o600)  # trust-check fixtures must not inherit a group-writable umask
 
     @staticmethod
     def sc(word, rc=0):

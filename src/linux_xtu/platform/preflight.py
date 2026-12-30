@@ -169,6 +169,25 @@ def check_cpuid(blocks: Sequence[dict[str, str]] | None, plat: Platform) -> Chec
     return CheckResult(name, Status.PASS, f"family {want.family} model {want.model} stepping {steppings} matches platform {plat.id} on all {len(blocks)} CPUs")
 
 
+def check_write_compatibility(blocks: Sequence[dict[str, str]] | None, root: Path, plat: Platform) -> CheckResult:
+    name = "write_compatibility"
+    if not blocks:
+        return CheckResult(name, Status.READ_ONLY, "CPU model name is unavailable; write compatibility is not established")
+    brands = {" ".join(b.get("model name", "").split()) for b in blocks}
+    board = read_board_name(root)
+    try:
+        bios = _read(root, "sys/class/dmi/id/bios_version").strip()
+    except OSError:
+        bios = ""
+    if len(brands) == 1:
+        fingerprint = (next(iter(brands)), board or "", bios)
+        if any((v.cpu_model, v.board, v.bios_version) == fingerprint for v in plat.write_validated_hardware):
+            return CheckResult(name, Status.PASS, f"exact CPU, board and BIOS combination validated for writes: {fingerprint[0]} / {fingerprint[1]} / BIOS {fingerprint[2]}")
+    cpu_text = ", ".join(sorted(brands)) or "unknown CPU"
+    return CheckResult(name, Status.READ_ONLY,
+                       f"{cpu_text} / {board or 'unknown board'} / BIOS {bios or 'unknown'} is not in the exact write-validated hardware list; telemetry remains available")
+
+
 def check_hypervisor(blocks: Sequence[dict[str, str]] | None) -> CheckResult:
     name = "hypervisor"
     if not blocks:
@@ -568,6 +587,7 @@ def preflight(
 
     checks: list[Callable[[], CheckResult | list[CheckResult]]] = [
         lambda: check_cpuid(blocks, plat),
+        lambda: check_write_compatibility(blocks, root, plat),
         lambda: check_hypervisor(blocks),
         lambda: check_lockdown(root),
         lambda: check_topology(topo, topo_why),

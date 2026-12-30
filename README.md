@@ -64,10 +64,12 @@ reference pages: [`docs/guide/`](docs/guide/README.md).
 
 ## 1. What it is, what it can and cannot break
 
-**Supported hardware.** Intel Core Ultra 200S desktop processors, Arrow Lake-S (CPU family 6, model 198), on Linux running directly on the machine (not
-in a virtual machine). It was developed and tested on one machine: a Core Ultra 9 285K on an ASRock Z890 board. Other 200S models and other boards are
-expected to work but are untested. Everything the app shows (core counts, factory voltages, ratios, limits) is read from your CPU; nothing is assumed
-from the reference machine. On another CPU the app is read-only or refuses to start.
+**Supported hardware.** CPU telemetry targets Intel Core Ultra 200S desktop processors, Arrow Lake-S (CPU family 6, model 198), on Linux running directly
+on the machine (not in a virtual machine). The privileged write path has been validated only on a Core Ultra 9 285K with an ASRock Z890 Steel Legend WiFi
+and BIOS 3.40. Every other CPU/board/BIOS combination is read-only until it is validated. The preflight checks the exact CPU model, board and BIOS before
+the helper allows writes; family/model matching alone is not sufficient. In particular, the Core Ultra 7 270K Plus / ASRock Z890 Pro RS / BIOS 3.40
+system is detected for telemetry and explicitly remains read-only. See [HARDWARE_SUPPORT.md](HARDWARE_SUPPORT.md) and
+[the 270K Plus discovery report](docs/HARDWARE_DISCOVERY.md).
 
 **What it changes.** Values inside the processor while it runs. Nothing is written to the BIOS or to disk on the CPU side.
 
@@ -516,6 +518,9 @@ rm -rf desktop/app/src-tauri/target desktop/dist               # build output in
 Rust (`rustup self uninstall`) and the distribution packages from section 2 are yours to keep or remove.
 
 ## 12. For developers
+
+Run the safe host collector from the checkout with `python3 tools/lnx/discover_hardware.py`. It records DMI/PCI/hwmon/I²C inventory and the Linux XTU
+preflight plus read-only DDR5 telemetry result in `reports/`. It does not scan I²C addresses, write registers, load modules, or change firmware.
 | Path | What |
 |---|---|
 | `src/linux_xtu/` | library, guard, root helper, CLI (Python standard library only) |

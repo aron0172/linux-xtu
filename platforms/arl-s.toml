@@ -17,6 +17,14 @@ family = 6
 model = 198
 steppings = [2]
 
+# Privileged writes are permitted only on exact hardware fingerprints with
+# end-to-end validation. Every family/model-compatible but unlisted system is
+# still available for read-only telemetry.
+[[write_compatibility.validated]]
+cpu_model = "Intel(R) Core(TM) Ultra 9 285K"
+board = "Z890 Steel Legend WiFi"
+bios_version = "3.40"
+
 [sensors]
 temp_hwmon_name = "coretemp"
 

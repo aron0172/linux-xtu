@@ -31,9 +31,11 @@ class DefaultPlatformTests(unittest.TestCase):
 
     def test_the_file_holds_no_sku_specific_tables(self):
         # D-036: no topology, favored cores, fused words, V/F point ratios or turbo defaults in the platform file
-        self.assertEqual(set(_doc()), {"schema", "platform", "cpuid", "sensors", "boards"})
-        self.assertFalse(hasattr(default_platform(), "topology"))
-        self.assertFalse(hasattr(default_platform(), "fused_point"))
+        self.assertEqual(set(_doc()), {"schema", "platform", "cpuid", "sensors", "boards", "write_compatibility"})
+        p = default_platform()
+        self.assertEqual(len(p.write_validated_hardware), 1)
+        self.assertFalse(hasattr(p, "topology"))
+        self.assertFalse(hasattr(p, "fused_point"))
 
     def test_the_simulated_reference_cpu_keeps_its_fixture_tables(self):
         self.assertEqual([POINT_RATIOS_ARL_S[("P", n)] for n in range(1, 9)], [8, 20, 30, 48, 53, 55, 56, 57])
@@ -93,6 +95,10 @@ class ValidationTests(unittest.TestCase):
 
     def test_range(self):
         self.bad(lambda d: d["cpuid"].update(model=999), "model")
+
+    def test_write_compatibility_requires_exact_fingerprints(self):
+        self.bad(lambda d: d.pop("write_compatibility"), "write_compatibility")
+        self.bad(lambda d: d["write_compatibility"].update(validated=[{"cpu_model": "285K"}]), "board")
 
     def test_empty_temp_sensor_name_refused_but_empty_vcore_name_and_label_allowed(self):
         self.bad(lambda d: d["sensors"].update(temp_hwmon_name=""), "temp_hwmon_name")
