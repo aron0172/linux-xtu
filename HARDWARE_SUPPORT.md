@@ -12,8 +12,9 @@ Status is for the inspected machine: Intel Core Ultra 7 270K Plus, ASRock Z890 P
 | DDR5 memory clock and timings | Read-only; root required; unavailable here | The project has an MCHBAR reader restricted to a compiled register whitelist, based on Intel document 835538. This host returned a short read from PCI configuration space, so no memory values were reported. |
 | DIMM and SPD identification | Read-only; root required; unavailable here | SMBIOS type 17 raw entries are root-only in this execution environment. No SMBus scan or direct SPD transaction was attempted. |
 | DDR5 memory configuration | Requires BIOS/reboot; Linux live writes unsupported | The repository exposes no live write path for memory configuration. XMP/SPD profiles are not the trained active memory settings. |
-| Motherboard/VRM sensors | Unsupported on this boot | No ASRock Super I/O hwmon device was exposed. |
-| Board fan speeds/controls | Unsupported on this boot | ACPI fan telemetry exists; board fan headers were not mapped. No board fan write interface was exposed. |
+| Motherboard/VRM sensors | Unsupported on this boot | No ASRock Super I/O hwmon device was exposed. The ASRock manual identifies an NCT6686D Super I/O, and the in-tree `nct6683` module is installed but not loaded. |
+| Board fan speeds | Unsupported in this session; chip driver available but untested on this board | The board manual identifies eight fan headers connected to the NCT6686D. Kernel `nct6683` supports the chip, but no driver was bound and no fan header mapping was observed. |
+| Board fan control | Experimental / untested on this board | Kernel documentation lists fan write support on selected boards, including an ASRock B850 Steel Legend WiFi, but not the Z890 Pro RS. No fan controls were exposed and no control writes were attempted. |
 | Intel SMBus/I²C adapter enumeration | Supported and tested (read-only) | Intel SMBus `i2c-2` and DesignWare `i2c-0/1` are present. Adapter presence does not establish SPD access. |
 | Intel PMT | Untested | No PMT endpoint was identified in the collected host inventory. |
 | BIOS profile automation | Unsupported | No supported ASRock Linux firmware configuration API was found. |

@@ -15,11 +15,17 @@ Collected on the actual host, not inferred from the project brief.
 ## Read-only checks on this host
 
 - The Linux XTU topology reader successfully reports 8 P-cores and 16 E-cores. Live topology is used rather than importing 285K ratios or curves.
-- `coretemp` returned CPU temperatures, including a package reading. The ASRock board Super I/O did not appear as a hwmon device; only ACPI fan, NVMe, network and AMD GPU hwmon devices were observed.
+- `coretemp` returned CPU temperatures, including a package reading. No ASRock board Super I/O hwmon device appeared; ACPI fan, NVMe, network and AMD GPU devices were observed. ASRock's manual identifies the board SIO as NCT6686D with eight fan headers. The in-tree `nct6683` module is installed but was not loaded.
 - `/dev/cpu/0/msr` exists but is root-only. The session cannot read it. No MSR mailbox or tuning write was attempted.
 - `intel_rapl_msr` is installed in the kernel, but runtime powercap availability was not established here.
 - The DDR5 MCHBAR reader uses read-only PCI configuration access and a fixed MMIO register whitelist. Its first host bridge config read returned a short read in this environment, so memory clock and timing data are unavailable from this run.
 - SMBIOS type 17 raw DMI records are root-only here. `dmidecode` and the project’s DMI parser could not expose module identities. No elevated access was available because the process runs with `no new privileges`.
+
+## Fan-controller feasibility
+
+ASRock's board manual identifies an NCT6686D Super I/O connected to the board's fan headers. The installed kernel has the in-tree `nct6683` driver, which recognizes NCT6686D chips. Current Linux kernel documentation describes fan control on specific verified boards (including ASRock B850 Steel Legend WiFi), but does not list the Z890 Pro RS. Therefore this is a promising telemetry path, not evidence that the Pro RS's fan channels or control writes are supported.
+
+The next diagnostic is to bind the in-tree driver and inspect only the resulting hwmon attributes and fan RPMs. Loading a module changes running kernel state, so it is outside this report's read-only work and needs explicit user approval. Fan duty/curve writes remain disabled until the exact board mapping, driver behavior, safe minimums and recovery behavior are verified.
 
 ## Tuning feasibility and compatibility
 
@@ -44,5 +50,6 @@ The script writes JSON and Markdown under `reports/`. It reads sysfs/procfs and 
 - [Intel Core Ultra 7 270K Plus specifications](https://www.intel.com/content/www/us/en/products/sku/245692/intel-core-ultra-7-processor-270k-plus-36m-cache-up-to-5-50-ghz/specifications.html)
 - [ASRock Z890 Pro RS product page](https://www.asrock.com/MB/Intel/Z890%20Pro%20RS/)
 - [ASRock Z890 Pro RS manual](https://download.asrock.com/Manual/Z890%20Pro%20RS.pdf)
+- [Linux `nct6683` hwmon documentation](https://www.kernel.org/doc/html/next/hwmon/nct6683.html) — supported NCT6686D chips and board-specific fan-control coverage.
 - [Linux XTU upstream source and documentation](https://github.com/xyehya/linux-xtu)
 - [Intel Linux kernel hwmon documentation](https://docs.kernel.org/hwmon/)
