@@ -65,6 +65,10 @@ class Hwmon(unittest.TestCase):
         self.assertEqual([(f["chip"], f["channel"], f["label"], f["rpm"]["value"]) for f in fans],
                          [("nct6686", "fan1", "fan1", 768), ("nct6686", "fan2", "Chassis fan", 0)])
         self.assertEqual(fans[0]["rpm"]["unit"], "RPM")
+        self.assertFalse(fans[0]["control"]["available"])
+        self.assertIn("pwm1_enable", fans[0]["control"]["reason"])
+        w(self.root / "hwmon6/pwm1_enable", "2\n")
+        self.assertTrue(read_fans(self.root)[0]["control"]["available"])
         self.assertEqual(read_fans(self.root / "missing"), [])
 
 

@@ -517,7 +517,7 @@ export function dashboardView() {
       const fanBody = h("tbody");
       const fanTable = h("table", { class: "lx-tbl lx-tbl--fill lx-tbl--compact", id: "ov-fans", "aria-label": "Fan speeds" }, fanBody);
       const fanNote = h("div", { class: "lx-tfoot-note", id: "ov-fans-note" });
-      const fanP = panel({ title: "Fans · read-only", meta: "waiting for telemetry", id: "ov-fans-panel", body: [fanTable, fanNote] });
+      const fanP = panel({ title: "Fans", meta: "waiting for telemetry", id: "ov-fans-panel", body: [fanTable, fanNote] });
       const drawFans = () => {
         const fans = store.get().telemetry.values && store.get().telemetry.values.fans;
         clear(fanBody);
@@ -528,13 +528,17 @@ export function dashboardView() {
           return;
         }
         fanTable.hidden = false;
-        fanP.setMeta(`${fans.length} channel${fans.length === 1 ? "" : "s"}`);
+        const writable = fans.some((f) => f && f.control && f.control.available);
+        fanP.setMeta(`${fans.length} channel${fans.length === 1 ? "" : "s"} · ${writable ? "control interface detected" : "control unavailable"}`);
         for (const f of fans) {
           const r = f && f.rpm;
           const label = f && f.label ? `${f.chip || "hwmon"} · ${f.label}` : "hwmon fan";
-          const value = r && r.status !== "unavailable" && isNum(r.value) ? `${fmtNum(r.value, 0)} RPM` : NA;
+          const rpm = r && r.status !== "unavailable" && isNum(r.value) ? `${fmtNum(r.value, 0)} RPM` : NA;
+          const value = f && f.control && f.control.available ? rpm : `${rpm} · control unavailable`;
           fanBody.append(h("tr", {}, h("td", { class: "lx-k", text: label }), h("td", { class: "lx-n", text: value })));
         }
+        const reasons = [...new Set(fans.map((f) => f && f.control && f.control.reason).filter(Boolean))];
+        fanNote.textContent = `Channel numbers come from Linux hwmon; physical headers are not identified.${reasons.length ? ` Fan control unavailable: ${reasons.join("; ")}.` : ""}`;
       };
       let evSig = null; // G-248 (G-247 follow-up): the table is rebuilt only when what it shows changed
       const drawEvents = () => {

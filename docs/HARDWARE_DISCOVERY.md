@@ -25,7 +25,7 @@ Collected on the actual host, not inferred from the project brief.
 
 ASRock's board manual identifies an NCT6686D Super I/O connected to the board's fan headers. The installed kernel has the in-tree `nct6683` driver, which recognizes NCT6686D chips. Current Linux kernel documentation describes fan control on specific verified boards (including ASRock B850 Steel Legend WiFi), but does not list the Z890 Pro RS. Therefore this is a promising telemetry path, not evidence that the Pro RS's fan channels or control writes are supported.
 
-The user's forced probe logged `Found NCT6686D or compatible chip at 0x2e:0xa20`, customer ID `0x163d`, and firmware 1.0 build 08/30/24. It bound `/sys/bus/platform/devices/nct6683.2592` and exposed `hwmon6` named `nct6686`. The captured fan inputs were fan1=768 RPM and fan2–fan8=0 RPM. These raw channels have no verified physical-header mapping. Linux XTU now reports these values as read-only telemetry. PWM attributes exist, but no control writes have been attempted; fan control stays disabled pending board-specific validation.
+The user's forced probe logged `Found NCT6686D or compatible chip at 0x2e:0xa20`, customer ID `0x163d`, and firmware 1.0 build 08/30/24. It bound `/sys/bus/platform/devices/nct6683.2592` and exposed `hwmon6` named `nct6686`. The captured fan inputs were fan1=768 RPM and fan2–fan8=0 RPM. These raw channels have no verified physical-header mapping. The kernel exposed `pwm1`–`pwm8` read-only and no `pwm*_enable` attributes. Customer ID `0x163d` is not in the kernel driver's documented fan-control list. Linux XTU reports that control is unavailable; no PWM writes were attempted.
 
 ## Tuning feasibility and compatibility
 
