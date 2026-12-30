@@ -60,6 +60,14 @@ test("Overview: the unit table with live columns, no tiles, no donut; heat is a 
   assert.equal(root.querySelectorAll("[data-series=pkg_power]").length, 1, "package power is a history plot, not a readout tile");
   assert.equal(root.querySelectorAll("circle").length, 0, "no donut");
   assert.equal(root.querySelectorAll("#ov-limits tr[data-limit]").length, 6);
+  applyHelperEvent(store, "telemetry", { t: 1001, values: { fans: [
+    { chip: "nct6686", label: "fan1", channel: "fan1", rpm: { value: 768, status: "ok", unit: "RPM" } },
+    { chip: "nct6686", label: "fan2", channel: "fan2", rpm: { value: 0, status: "ok", unit: "RPM" } },
+  ] } });
+  assert.equal(root.querySelectorAll("#ov-fans tr").length, 2);
+  assert.match(text(root.querySelector("#ov-fans")), /nct6686 · fan1/);
+  assert.match(text(root.querySelector("#ov-fans")), /768 RPM/);
+  assert.match(text(root.querySelector("#ov-fans-note")), /physical headers are not identified/);
   assert.equal(root.querySelector("#ov-mbx"), null, "G-252: the mailbox count is the top bar's");
   assert.ok(heads.some((x) => x.end), "the window segmented sits in the work header");
   v.unmount();

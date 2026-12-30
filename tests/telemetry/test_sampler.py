@@ -24,6 +24,17 @@ class SamplerTests(unittest.TestCase):
         self.assertEqual(snap["vcore"]["status"], "unavailable")
         self.assertEqual(snap["power"]["package"]["status"], "unavailable")
         self.assertEqual(snap["dram"]["read"]["status"], "unavailable")
+        self.assertEqual(snap["fans"], [])
+
+    def test_fan_readings_flow_into_sampler_snapshot(self):
+        with tempfile.TemporaryDirectory() as td:
+            hw = Path(td) / "h" / "hwmon6"
+            hw.mkdir(parents=True)
+            (hw / "name").write_text("nct6686\n")
+            (hw / "fan1_input").write_text("768\n")
+            snap = Sampler(None, hwmon_root=Path(td) / "h", powercap_root=Path(td) / "p", topology=arl_s_285k()).collect()
+        self.assertEqual(snap["fans"][0]["chip"], "nct6686")
+        self.assertEqual(snap["fans"][0]["rpm"]["value"], 768)
 
     def test_with_fake_msr(self):
         clk = Clock()

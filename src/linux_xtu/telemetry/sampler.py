@@ -17,7 +17,7 @@ from linux_xtu.platform.preflight import read_board_name
 from linux_xtu.topology import cpumap
 
 from . import cpu as cpumod
-from .hwmon import DEFAULT_CPU_ROOT, DEFAULT_HWMON_ROOT, read_core_ids, read_coretemp, read_vcore
+from .hwmon import DEFAULT_CPU_ROOT, DEFAULT_HWMON_ROOT, read_core_ids, read_coretemp, read_fans, read_vcore
 from .imc import ImcStat
 from .limits import decode_core_64f
 from .msrio import MSR_CORE_PERF_LIMIT_REASONS, TelemetryMsr
@@ -111,7 +111,7 @@ class Sampler:
         ring_mhz, ring_ratio = cpumod.read_ring_clock(msr, self._uncore_root)
         rd, wr = self._imc.latest() if self._imc else (unavailable("perf stat", "IMC sampling not enabled", "GB/s"),) * 2
         out = {
-            "ts": time.time(), "cores": cores, "temps": temps, "vcore": read_vcore(self._hwmon, self._sensors.vcore_hwmon_name, self._sensors.vcore_hwmon_label).to_json(),
+            "ts": time.time(), "cores": cores, "temps": temps, "fans": read_fans(self._hwmon), "vcore": read_vcore(self._hwmon, self._sensors.vcore_hwmon_name, self._sensors.vcore_hwmon_label).to_json(),
             "power": {"package": pkg.to_json(), "core": core_w.to_json()},
             "dram": {"read": rd.to_json(), "write": wr.to_json()},
             "ring": {"mhz": ring_mhz.to_json(), "ratio": ring_ratio.to_json()},  # QA-20: the ring clock the CPU runs now (sysfs current_freq_khz, else MSR 0x621 [6:0])

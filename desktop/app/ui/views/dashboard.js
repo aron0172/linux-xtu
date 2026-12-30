@@ -512,6 +512,30 @@ export function dashboardView() {
         limP.setMeta(!thr || thr.state === "na" ? `n/a · ${(thr && thr.reason) || "no telemetry yet"}` : thr.windowS ? `last ${fmtNum(thr.windowS, 0)} s` : "");
         limP.band.metaEl.title = thr && thr.state !== "na" && thr.source ? `Read from the CPU's status bits (${thr.source}), oversampled` : ""; // G-252: the register is a tooltip, not the main view
       };
+
+      // ---- READ-ONLY FAN RPM CHANNELS. The Linux channel number is not a board header mapping.
+      const fanBody = h("tbody");
+      const fanTable = h("table", { class: "lx-tbl lx-tbl--fill lx-tbl--compact", id: "ov-fans", "aria-label": "Fan speeds" }, fanBody);
+      const fanNote = h("div", { class: "lx-tfoot-note", id: "ov-fans-note" });
+      const fanP = panel({ title: "Fans · read-only", meta: "waiting for telemetry", id: "ov-fans-panel", body: [fanTable, fanNote] });
+      const drawFans = () => {
+        const fans = store.get().telemetry.values && store.get().telemetry.values.fans;
+        clear(fanBody);
+        fanNote.textContent = "Channel numbers come from Linux hwmon; physical headers are not identified.";
+        if (!Array.isArray(fans) || !fans.length) {
+          fanP.setMeta("no fan channels reported");
+          fanTable.hidden = true;
+          return;
+        }
+        fanTable.hidden = false;
+        fanP.setMeta(`${fans.length} channel${fans.length === 1 ? "" : "s"}`);
+        for (const f of fans) {
+          const r = f && f.rpm;
+          const label = f && f.label ? `${f.chip || "hwmon"} · ${f.label}` : "hwmon fan";
+          const value = r && r.status !== "unavailable" && isNum(r.value) ? `${fmtNum(r.value, 0)} RPM` : NA;
+          fanBody.append(h("tr", {}, h("td", { class: "lx-k", text: label }), h("td", { class: "lx-n", text: value })));
+        }
+      };
       let evSig = null; // G-248 (G-247 follow-up): the table is rebuilt only when what it shows changed
       const drawEvents = () => {
         const st = store.get();
@@ -609,11 +633,11 @@ export function dashboardView() {
         if (!stopped) drawMem();
       }
 
-      root.append(h("div", { class: "lx-tiles lx-ov", id: "ov" }, unitsP.el, histP.el, limP.el, h("div", { class: "lx-ov-side" }, memP.el)));
+      root.append(h("div", { class: "lx-tiles lx-ov", id: "ov" }, unitsP.el, histP.el, limP.el, h("div", { class: "lx-ov-side" }, fanP.el, memP.el)));
 
       // ---- live wiring: telemetry ticks update cells in place; panels never rebuild a focused control
       subs.push(
-        store.watch((s) => s.telemetry, () => { drawUnits(); drawHistory(); drawLimits(); setHead(); }),
+        store.watch((s) => s.telemetry, () => { drawUnits(); drawHistory(); drawLimits(); drawFans(); setHead(); }),
         store.watch((s) => s.preflight, () => drawUnits()),
         store.watch((s) => s.tune && s.tune.model, () => drawUnits()),
         store.watch((s) => s.link.state, (state) => { if (state === "connected") refreshEvents(); }),
@@ -628,6 +652,7 @@ export function dashboardView() {
       );
       drawState();
       drawMem();
+      drawFans();
       poll = setInterval(() => { if (store.get().link.state === "connected") refreshEvents(); }, EVENTS_POLL_MS);
       timer = setInterval(setHead, 1000);
       subs.push(() => { stopped = true; });

@@ -15,7 +15,7 @@ Collected on the actual host, not inferred from the project brief.
 ## Read-only checks on this host
 
 - The Linux XTU topology reader successfully reports 8 P-cores and 16 E-cores. Live topology is used rather than importing 285K ratios or curves.
-- `coretemp` returned CPU temperatures, including a package reading. No ASRock board Super I/O hwmon device appeared; ACPI fan, NVMe, network and AMD GPU devices were observed. ASRock's manual identifies the board SIO as NCT6686D with eight fan headers. The in-tree `nct6683` module is installed but was not loaded.
+- `coretemp` returned CPU temperatures, including a package reading. After the user's forced `nct6683` probe, Linux bound the ASRock board's NCT6686D and exposed hwmon name `nct6686`; ACPI fan, NVMe, network and AMD GPU devices were also observed.
 - `/dev/cpu/0/msr` exists but is root-only. The session cannot read it. No MSR mailbox or tuning write was attempted.
 - `intel_rapl_msr` is installed in the kernel, but runtime powercap availability was not established here.
 - The DDR5 MCHBAR reader uses read-only PCI configuration access and a fixed MMIO register whitelist. Its first host bridge config read returned a short read in this environment, so memory clock and timing data are unavailable from this run.
@@ -25,7 +25,7 @@ Collected on the actual host, not inferred from the project brief.
 
 ASRock's board manual identifies an NCT6686D Super I/O connected to the board's fan headers. The installed kernel has the in-tree `nct6683` driver, which recognizes NCT6686D chips. Current Linux kernel documentation describes fan control on specific verified boards (including ASRock B850 Steel Legend WiFi), but does not list the Z890 Pro RS. Therefore this is a promising telemetry path, not evidence that the Pro RS's fan channels or control writes are supported.
 
-The user approved loading the in-tree module for a read-only probe. The module loaded and the kernel log reported `Found NCT6686D or compatible chip at 0x2e:0xa20`, but `/sys/bus/platform/devices/nct6683.2592/driver` was absent and no `nct6683` hwmon device appeared. The probe exposed no sensor values or fan RPMs. A follow-up attempt to reload with the driver's `force=1` option could not run because this execution context blocks sudo with `no new privileges`; the normal module remains loaded. That option is meant for unknown vendors and must not be confused with validated board support. Fan duty/curve writes remain disabled until the driver binds through a supported path and exact channel mapping, safe minimums and recovery behavior are verified.
+The user's forced probe logged `Found NCT6686D or compatible chip at 0x2e:0xa20`, customer ID `0x163d`, and firmware 1.0 build 08/30/24. It bound `/sys/bus/platform/devices/nct6683.2592` and exposed `hwmon6` named `nct6686`. The captured fan inputs were fan1=768 RPM and fan2–fan8=0 RPM. These raw channels have no verified physical-header mapping. Linux XTU now reports these values as read-only telemetry. PWM attributes exist, but no control writes have been attempted; fan control stays disabled pending board-specific validation.
 
 ## Tuning feasibility and compatibility
 

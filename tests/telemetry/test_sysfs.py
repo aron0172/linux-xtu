@@ -2,7 +2,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from linux_xtu.telemetry.hwmon import read_coretemp, read_vcore
+from linux_xtu.telemetry.hwmon import read_coretemp, read_fans, read_vcore
 from linux_xtu.telemetry.rapl import PowercapPower
 
 from ._support import Clock
@@ -55,6 +55,17 @@ class Hwmon(unittest.TestCase):
         w(self.root / "hwmon6/in0_label", "VIN16\n")
         w(self.root / "hwmon6/in0_input", "999\n")
         self.assertAlmostEqual(read_vcore(self.root, chip, label).value, 1.456)  # only the named chip is read
+
+    def test_fans_are_read_only_raw_channels(self):
+        w(self.root / "hwmon6/name", "nct6686\n")
+        w(self.root / "hwmon6/fan1_input", "768\n")
+        w(self.root / "hwmon6/fan2_input", "0\n")
+        w(self.root / "hwmon6/fan2_label", "Chassis fan\n")
+        fans = read_fans(self.root)
+        self.assertEqual([(f["chip"], f["channel"], f["label"], f["rpm"]["value"]) for f in fans],
+                         [("nct6686", "fan1", "fan1", 768), ("nct6686", "fan2", "Chassis fan", 0)])
+        self.assertEqual(fans[0]["rpm"]["unit"], "RPM")
+        self.assertEqual(read_fans(self.root / "missing"), [])
 
 
 class Powercap(unittest.TestCase):

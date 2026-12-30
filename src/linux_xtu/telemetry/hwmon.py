@@ -78,3 +78,22 @@ def read_vcore(root: Path = DEFAULT_HWMON_ROOT, chip: str = "", label: str = "")
                 inp = dev / (lab.name[:-6] + "_input")
                 return _milli(inp, "V", 1000.0, f"hwmon {dev.name}/{inp.name}")
     return unavailable("hwmon", f"no hwmon device {chip!r} with label {label!r}", "V")
+
+
+def read_fans(root: Path = DEFAULT_HWMON_ROOT) -> list[dict]:
+    """Read fan RPM channels from hwmon devices; channel numbers are kept raw and never mapped to motherboard headers."""
+    out: list[dict] = []
+    try:
+        devices = sorted(Path(root).iterdir(), key=lambda p: p.name)
+    except OSError:
+        return out
+    for dev in devices:
+        chip = _read(dev / "name")
+        if not chip:
+            continue
+        for inp in sorted(dev.glob("fan*_input")):
+            channel = inp.name.removesuffix("_input")
+            label = _read(dev / f"{channel}_label") or channel
+            out.append({"label": label, "chip": chip, "device": dev.name, "channel": channel,
+                        "rpm": _milli(inp, "RPM", 1.0, f"hwmon {dev.name}/{inp.name}").to_json()})
+    return out

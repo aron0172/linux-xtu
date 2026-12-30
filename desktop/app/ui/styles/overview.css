@@ -1,4 +1,4 @@
-/* Overview (desktop/DESIGN.md §9.1): layout only. Units · live | History on top, Limits now (+ throttle events) | Memory below.
+/* Overview (desktop/DESIGN.md §9.1): layout only. Units · live | History on top, Limits now (+ throttle events) | Fan RPM and Memory below.
    The six live values stay in the readout bar (V-05); heat is a bar in the Busy cell (V-06); no tiles, no donut (V-22). */
 
 .lx-ov {
@@ -15,6 +15,12 @@
 
 .lx-ov-side > .lx-panel:last-child {
   flex: 1 1 auto;
+}
+
+#ov-fans-panel > .lx-panel-b {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
 }
 
 /* G-248: the bottom row fills its height at any window size. Limits now + the throttle events: the events list takes what is left and scrolls inside it (flex-basis 0, so a long
