@@ -27,6 +27,19 @@ ASRock's board manual identifies an NCT6686D Super I/O connected to the board's 
 
 The user's forced probe logged `Found NCT6686D or compatible chip at 0x2e:0xa20`, customer ID `0x163d`, and firmware 1.0 build 08/30/24. It bound `/sys/bus/platform/devices/nct6683.2592` and exposed `hwmon6` named `nct6686`. The captured fan inputs were fan1=768 RPM and fan2–fan8=0 RPM. These raw channels have no verified physical-header mapping. The kernel exposed `pwm1`–`pwm8` read-only and no `pwm*_enable` attributes. Customer ID `0x163d` is not in the kernel driver's documented fan-control list. Linux XTU reports that control is unavailable; no PWM writes were attempted.
 
+## Fan control: Windows capability and Linux paths
+
+The official ASRock Z890 Pro RS page advertises Fan-Tastic Tuning, and ASRock's Intel 800 Series software guide shows a fan selector and editable fan curve in A-Tuning. This establishes that the board firmware/controller can control fans; it does not document the interface A-Tuning uses. The Windows application may communicate through an ASRock-specific kernel driver. [ASRock product page](https://www.asrock.com/MB/Intel/Z890%20Pro%20RS/) · [ASRock Intel 800 Series software guide](https://download.asrock.com/Manual/Software/Intel%20Z890/Software_BIOS%20Setup%20Guide_English.pdf)
+
+The current upstream `nct6683` source recognizes customer ID `0x163d` as an ASRock Z890 Pro-A family ID, but enables `pwm*_enable` fan control only for a separate allowlist that does not contain `0x163d`. The installed kernel on this host predates that identity entry, which explains the `force=1` warning; recognizing the ID upstream does not add fan control. [Upstream driver source](https://kernel.googlesource.com/pub/scm/linux/kernel/git/torvalds/linux.git/+/master/drivers/hwmon/nct6683.c) · [kernel fan-control documentation](https://www.kernel.org/doc/html/next/hwmon/nct6683.html)
+
+There are two open-source driver leads:
+
+- [Fred78290/nct6687d](https://github.com/Fred78290/nct6687d) has an ASRock NCT6686D curve-based mode. Its documentation says the mode can be forced for other ASRock NCT6686D boards, and describes restoring the saved curve/control mode on automatic-mode request, driver unload, or watchdog expiry. Its listed tested ASRock board is B850I Lightning WiFi, not Z890 Pro RS. It conflicts with the in-kernel `nct6683` driver, so testing it requires replacing/unloading the current module and installing an out-of-tree kernel module.
+- [branchmispredictor/asrock-nct6683](https://github.com/branchmispredictor/asrock-nct6683) adds PWM writes for a handful of ASRock boards, but its listed boards also omit Z890 Pro RS.
+
+This means Linux fan control looks technically achievable through an open driver, but this exact board/firmware combination is not yet validated. The most useful next investigation is to compare the candidate driver's ASRock curve mapping and restore behavior with the `0x163d` controller, then establish header mapping and safe automatic-mode recovery before integrating a write UI. No external driver has been installed and no PWM value has been written on this host.
+
 ## Tuning feasibility and compatibility
 
 The upstream Linux XTU source is built for Arrow Lake-S and contains guarded CPU controls. Its documented reference validation is a Core Ultra 9 285K on an ASRock Z890 Steel Legend WiFi with BIOS 3.40. The presence of the same family/model on this 270K Plus does not prove that the undocumented mailbox behaves identically. The Z890 Pro RS is also a different board from the validated reference.
